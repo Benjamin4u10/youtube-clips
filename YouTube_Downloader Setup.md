@@ -26,6 +26,28 @@ Always include that unless a newer yt-dlp nightly no longer needs it.
 
 ---
 
+## Easiest way: `clip.ps1`
+
+`clip.ps1` in this folder wraps everything below into one command and checks the result.
+
+```powershell
+.\clip.ps1 "VIDEO_URL" 14:02 15:53          # clip
+.\clip.ps1 "VIDEO_URL"                      # full video
+.\clip.ps1 "VIDEO_URL" 14:02 15:53 -Audio   # MP3
+```
+
+What it adds over the raw commands:
+
+- Refuses 360p unless that really is the best YouTube offers. It tries each client for 720p or better first.
+- Retries with another client on 403 or other yt-dlp failures.
+- Checks the clip length against the requested range and retries once if it was cut short.
+- Re-encodes to H.264 + AAC + `yuv420p` if the download came in any other codec, so X accepts it.
+- Prints the saved path, resolution, length and size.
+
+The raw commands below still work and are what the script runs underneath.
+
+---
+
 ## One-time folder setup
 
 ```powershell
@@ -74,7 +96,7 @@ yt-dlp --extractor-args "youtube:player_client=web_embedded,web,tv" -x --audio-f
 ### D. Playlist (all items)
 
 ```powershell
-yt-dlp --extractor-args "youtube:player_client=web_embedded,web,tv" -f "bv*[ext=mp4]+ba[ext=m4a]/bv*+ba/b" --merge-output-format mp4 -o "C:\Users\USER\Videos\youtube videos\%(playlist_title)s\%(playlist_index)03d - %(title)s [%(id)s].%(ext)s" "PLAYLIST_URL"
+yt-dlp --extractor-args "youtube:player_client=web_embedded,web,tv" -f "bv*[vcodec^=avc1]+ba[ext=m4a]/bv*+ba/b" --merge-output-format mp4 -o "C:\Users\USER\Videos\youtube videos\%(playlist_title)s\%(playlist_index)03d - %(title)s [%(id)s].%(ext)s" "PLAYLIST_URL"
 ```
 
 ---
@@ -84,7 +106,7 @@ yt-dlp --extractor-args "youtube:player_client=web_embedded,web,tv" -f "bv*[ext=
 | Flag | Purpose |
 |------|---------|
 | `--extractor-args "youtube:player_client=web_embedded,web,tv"` | Avoids 403 from `android_vr` |
-| `-f "bv*[ext=mp4]+ba[ext=m4a]/bv*+ba/b"` | Prefer MP4 video + M4A audio; fall back to best available |
+| `-f "bv*[vcodec^=avc1]+ba[ext=m4a]/bv*+ba/b"` | Prefer H.264 (AVC) video + M4A audio, which X accepts; fall back to best available |
 | `--merge-output-format mp4` | Final file is MP4 |
 | `--download-sections "*START-END"` | Download only that span (needs ffmpeg) |
 | `-o "..."` | Output path and filename template |
@@ -115,7 +137,7 @@ yt-dlp --version
 Close that browser first.
 
 ```powershell
-yt-dlp --cookies-from-browser chrome --extractor-args "youtube:player_client=web_embedded,web,tv" -f "bv*[ext=mp4]+ba[ext=m4a]/bv*+ba/b" --merge-output-format mp4 -o "C:\Users\USER\Videos\youtube videos\%(title)s [%(id)s].%(ext)s" "VIDEO_URL"
+yt-dlp --cookies-from-browser chrome --extractor-args "youtube:player_client=web_embedded,web,tv" -f "bv*[vcodec^=avc1]+ba[ext=m4a]/bv*+ba/b" --merge-output-format mp4 -o "C:\Users\USER\Videos\youtube videos\%(title)s [%(id)s].%(ext)s" "VIDEO_URL"
 ```
 
 Swap `chrome` for `edge` or `firefox` if needed.
@@ -136,7 +158,7 @@ or
 Download the whole file, then cut with ffmpeg:
 
 ```powershell
-yt-dlp --extractor-args "youtube:player_client=web_embedded,web,tv" -f "bv*[ext=mp4]+ba[ext=m4a]/bv*+ba/b" --merge-output-format mp4 -o "C:\Users\USER\Videos\youtube videos\full.%(ext)s" "VIDEO_URL"
+yt-dlp --extractor-args "youtube:player_client=web_embedded,web,tv" -f "bv*[vcodec^=avc1]+ba[ext=m4a]/bv*+ba/b" --merge-output-format mp4 -o "C:\Users\USER\Videos\youtube videos\full.%(ext)s" "VIDEO_URL"
 
 ffmpeg -ss 00:14:02 -to 00:15:53 -i "C:\Users\USER\Videos\youtube videos\full.mp4" -c copy "C:\Users\USER\Videos\youtube videos\clip.mp4"
 ```
@@ -163,7 +185,7 @@ Put this inside (one option per line):
 
 ```text
 --extractor-args youtube:player_client=web_embedded,web,tv
--f bv*[ext=mp4]+ba[ext=m4a]/bv*+ba/b
+-f bv*[vcodec^=avc1]+ba[ext=m4a]/bv*+ba/b
 --merge-output-format mp4
 -o C:\Users\USER\Videos\youtube videos\%(title)s [%(id)s].%(ext)s
 ```
@@ -221,6 +243,7 @@ ffmpeg -i "INPUT_FILE.mp4" -c:v libx264 -preset fast -crf 20 -pix_fmt yuv420p -c
 
 When the user pastes a YouTube URL and optional start/end times:
 
+0. Use `.\clip.ps1 "URL" START END` first. It applies every rule below and checks the result. Fall back to the raw commands only if the script itself fails.
 1. Use PowerShell-ready commands.
 2. Always target `C:\Users\USER\Videos\youtube videos`.
 3. Always prefer MP4 with H.264 / AVC video codec for X (Twitter) compatibility (`-f "bv*[vcodec^=avc1]+ba[ext=m4a]/bv*+ba/b" --merge-output-format mp4`).
