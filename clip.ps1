@@ -85,7 +85,8 @@ $retriedShort = $false
         Remove-Item -LiteralPath $pathFile -ErrorAction SilentlyContinue
         & yt-dlp @ytArgs $Url
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $pathFile)) {
-            $problem = "yt-dlp failed with client $client"
+            # Keep the reason an earlier result was rejected; a failed retry doesn't change it.
+            if (-not $saved) { $problem = "yt-dlp failed with client $client" }
             continue
         }
 
@@ -108,6 +109,9 @@ $retriedShort = $false
     }
 }
 Remove-Item -LiteralPath $pathFile -ErrorAction SilentlyContinue
+
+# --force-overwrites means a failed retry can delete the earlier file at the same path.
+if ($saved -and -not (Test-Path -LiteralPath $saved)) { $saved = $null }
 
 if (-not $saved) {
     Write-Host "`nDownload failed: $problem." -ForegroundColor Red
